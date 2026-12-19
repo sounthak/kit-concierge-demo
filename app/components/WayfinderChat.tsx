@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useChat } from "@ai-sdk/react";
 import Image from "next/image";
+import Link from "next/link";
 import { products } from "../data/products";
 
 const examplePrompts = [
@@ -10,6 +11,14 @@ const examplePrompts = [
   "First wild camping trip in Scotland",
   "A week of summer hiking in the Alps",
 ];
+
+function renderMessageText(text: string) {
+  return text.split(/(\*\*[\s\S]+?\*\*)/g).map((segment, index) =>
+    segment.startsWith("**") && segment.endsWith("**")
+      ? <strong key={index}>{segment.slice(2, -2)}</strong>
+      : segment,
+  );
+}
 
 export default function WayfinderChat() {
   const [input, setInput] = useState("");
@@ -34,36 +43,38 @@ export default function WayfinderChat() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-5">
-        <div className="mb-2 flex items-center justify-between text-[9px] font-medium uppercase tracking-[0.15em] text-[#7d8177]">
-          <span>Planning your kit</span>
-          <span aria-live="polite" aria-atomic="true">{progress} of 4</span>
+      {messages.length > 0 && (
+        <div className="mb-5">
+          <div className="mb-2 flex items-center justify-between text-[9px] font-medium uppercase tracking-[0.15em] text-[#5a6058]">
+            <span>Planning your kit</span>
+            <span aria-live="polite" aria-atomic="true">{progress} of 4</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Kit planning progress"
+            aria-valuemin={0}
+            aria-valuemax={4}
+            aria-valuenow={progress}
+            className="grid grid-cols-4 gap-1"
+          >
+            {Array.from({ length: 4 }, (_, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={`h-[2px] ${index < progress ? "bg-[#687766]" : "bg-[#deded6]"}`}
+              />
+            ))}
+          </div>
         </div>
-        <div
-          role="progressbar"
-          aria-label="Kit planning progress"
-          aria-valuemin={0}
-          aria-valuemax={4}
-          aria-valuenow={progress}
-          className="grid grid-cols-4 gap-1"
-        >
-          {Array.from({ length: 4 }, (_, index) => (
-            <span
-              key={index}
-              aria-hidden="true"
-              className={`h-[2px] ${index < progress ? "bg-[#687766]" : "bg-[#deded6]"}`}
-            />
-          ))}
-        </div>
-      </div>
+      )}
 
       <div
         aria-live="polite"
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto border-y border-[#e5e3dc] py-5"
+        className={`min-h-0 flex-1 overflow-y-auto ${messages.length === 0 ? "pt-1" : "space-y-4 border-y border-[#e5e3dc] py-5"}`}
       >
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col justify-center">
-            <p className="mb-4 text-[9px] uppercase tracking-[0.17em] text-[#91948a]">A good place to start</p>
+          <div className="flex flex-col">
+            <p className="mb-3 text-[9px] uppercase tracking-[0.17em] text-[#5a6058]">A good place to start</p>
             <div className="space-y-2.5">
               {examplePrompts.map((prompt) => (
                 <button
@@ -83,12 +94,29 @@ export default function WayfinderChat() {
           </div>
         ) : (
           <>
-            {messages.map((message) => {
+            {messages.map((message, messageIndex) => {
               const messageText = message.parts
                 .filter((part) => part.type === "text")
                 .map((part) => part.text)
                 .join("\n");
-              const mentionedProducts = message.role === "assistant"
+              const previousUserMessage = message.role === "assistant"
+                ? messages
+                  .slice(0, messageIndex)
+                  .reverse()
+                  .find((previousMessage) => previousMessage.role === "user")
+                : undefined;
+              const userText = previousUserMessage?.parts
+                .filter((part) => part.type === "text")
+                .map((part) => part.text)
+                .join("\n")
+                .toLowerCase() ?? "";
+              const requestedProducts = products
+                .filter((product) => userText.includes(product.name.toLowerCase()))
+                .sort((first, second) =>
+                  userText.indexOf(first.name.toLowerCase())
+                  - userText.indexOf(second.name.toLowerCase()),
+                );
+              const recommendedProducts = message.role === "assistant"
                 ? products
                   .filter((product) => messageText.toLowerCase().includes(product.name.toLowerCase()))
                   .sort((first, second) =>
@@ -96,6 +124,11 @@ export default function WayfinderChat() {
                     - messageText.toLowerCase().indexOf(second.name.toLowerCase()),
                   )
                 : [];
+              const requestedProductIds = new Set(requestedProducts.map((product) => product.id));
+              const mentionedProducts = [
+                ...requestedProducts,
+                ...recommendedProducts.filter((product) => !requestedProductIds.has(product.id)),
+              ];
 
               return (
                 <div
@@ -103,22 +136,22 @@ export default function WayfinderChat() {
                   className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div className={`max-w-[88%] ${message.role === "user" ? "bg-[#e9e9e2] px-4 py-3 text-[#383d37]" : "text-[#424840]"}`}>
-                    <p className="mb-1.5 text-[8px] uppercase tracking-[0.17em] text-[#8b8e84]">
+                    <p className="mb-1.5 text-[8px] uppercase tracking-[0.17em] text-[#5a6058]">
                       {message.role === "user" ? "You" : "Wayfinder"}
                     </p>
                     {message.parts.map((part, index) =>
                       part.type === "text" ? (
                         <p key={`${message.id}-${index}`} className="whitespace-pre-wrap text-[13px] leading-6">
-                          {part.text}
+                          {renderMessageText(part.text)}
                         </p>
                       ) : null,
                     )}
                     {mentionedProducts.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {mentionedProducts.map((product) => (
-                          <a
+                          <Link
                             key={product.id}
-                            href={`#${product.id}`}
+                            href={`/products/${product.id}`}
                             target="_blank"
                             rel="noreferrer"
                             className="flex items-center gap-3 border border-[#e1dfd7] bg-white/80 p-2 transition-colors hover:border-[#9ca797] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84927f]"
@@ -131,11 +164,11 @@ export default function WayfinderChat() {
                               className="size-14 shrink-0 object-cover"
                             />
                             <span className="min-w-0 flex-1">
-                              <span className="block text-[8px] uppercase tracking-[0.13em] text-[#85887f]">{product.category}</span>
+                              <span className="block text-[8px] uppercase tracking-[0.13em] text-[#5a6058]">{product.category}</span>
                               <span className="mt-1 block text-[11px] font-medium leading-4 text-[#343a33]">{product.name}</span>
                             </span>
                             <span className="shrink-0 text-[10px] text-[#565b53]">{product.price}</span>
-                          </a>
+                          </Link>
                         ))}
                       </div>
                     )}
@@ -171,7 +204,7 @@ export default function WayfinderChat() {
             onChange={(event) => setInput(event.target.value)}
             placeholder="Tell us where you're headed..."
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent py-2 text-[12px] text-[#343a33] outline-none placeholder:text-[#a0a197]"
+            className="min-w-0 flex-1 bg-transparent py-2 text-[12px] text-[#343a33] outline-none placeholder:text-[#5a6058]"
           />
           <button
             type="submit"
@@ -184,7 +217,7 @@ export default function WayfinderChat() {
             </svg>
           </button>
         </div>
-        <p className="mt-3 text-center text-[8px] uppercase tracking-[0.13em] text-[#a0a196]">Thoughtful recommendations, never a hard sell.</p>
+        <p className="mt-3 text-center text-[8px] uppercase tracking-[0.13em] text-[#5a6058]">Thoughtful recommendations, never a hard sell.</p>
       </form>
     </div>
   );

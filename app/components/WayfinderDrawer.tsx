@@ -56,6 +56,7 @@ export default function WayfinderDrawer() {
         onClick={() => setIsOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        hidden={isOpen}
         className="group fixed bottom-5 right-5 z-40 inline-flex max-w-[calc(100vw-2.5rem)] items-center gap-3 bg-[#39483d] px-4 py-3 text-left text-white shadow-xl transition-colors hover:bg-[#4b5c4d] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#84927f] sm:bottom-7 sm:right-7 sm:gap-5 sm:px-6 sm:py-4"
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/25">
@@ -96,7 +97,7 @@ export default function WayfinderDrawer() {
               </svg>
               <span className="font-serif text-xl tracking-[-0.06em]">wayfell</span>
               <span className="mx-1 h-4 w-px bg-[#d6d5ce]" />
-              <span className="text-[9px] uppercase tracking-[0.17em] text-[#74786f]">Wayfinder</span>
+              <span className="text-[9px] uppercase tracking-[0.17em] text-[#5a6058]">Wayfinder</span>
             </a>
             <div className="flex items-center gap-2">
               <button
@@ -130,10 +131,10 @@ export default function WayfinderDrawer() {
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-7 sm:px-7 sm:pt-9">
-            <div className="mb-7">
-              <p className="mb-3 text-[9px] uppercase tracking-[0.2em] text-[#7d8277]">Your kit, thoughtfully considered</p>
+            <div className="mb-4">
+              <p className="mb-3 text-[9px] uppercase tracking-[0.2em] text-[#5a6058]">Your kit, thoughtfully considered</p>
               <h2 id="wayfinder-title" className="font-serif text-4xl tracking-[-0.055em] text-[#292e29]">Let&apos;s find your way.</h2>
-              <p className="mt-3 max-w-sm text-[13px] leading-6 text-[#777a71]">
+              <p className="mt-3 max-w-sm text-[13px] leading-6 text-[#5a6058]">
                 A few details about where you&apos;re going, and we&apos;ll help you get ready.
               </p>
             </div>
