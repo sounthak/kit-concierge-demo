@@ -24,10 +24,20 @@ export default function WayfinderChat() {
   const [input, setInput] = useState("");
   const { messages, sendMessage, status, error } = useChat();
   const isBusy = status === "submitted" || status === "streaming";
-  const progress = Math.min(
-    messages.filter((message) => message.role === "user").length,
-    4,
+  const hasRecommendation = messages.some((message) =>
+    message.role === "assistant"
+    && products.some((product) =>
+      message.parts
+        .filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join("\n")
+        .toLowerCase()
+        .includes(product.name.toLowerCase()),
+    ),
   );
+  const progress = hasRecommendation
+    ? 4
+    : Math.min(messages.filter((message) => message.role === "user").length, 3);
 
   function submitMessage(text: string) {
     const message = text.trim();

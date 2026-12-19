@@ -15,8 +15,10 @@ Don't invent products or prices. Stay on outdoor gear. Be brief.`;
 
 export async function POST(req: Request) {
     const {messages}:{messages:UIMessage[]} = await req.json();
+    const model = process.env.DEMO_FAILOVER === '1' ? 'anthropic/claude-unavailable-demo' : 'anthropic/claude-sonnet-5.5';
     const result = streamText({
-        model:'anthropic/claude-sonnet-5.5',
+        model,
+        providerOptions: {gateway: {order: ['bedrock', 'anthropic'], models: ['google/gemini-3.1-pro-preview']}},
         system: SYSTEM,
         messages: await convertToModelMessages(messages),
         tools: {
@@ -37,6 +39,9 @@ export async function POST(req: Request) {
             }),
         },
         stopWhen: isStepCount(5),
+        onFinish: ({providerMetadata}) => {
+            console.log(JSON.stringify(providerMetadata?.gateway, null, 2));
+        },
     });
     return createUIMessageStreamResponse({
         stream: toUIMessageStream({stream: result.stream}),
