@@ -131,7 +131,10 @@ export default function Page() {
       <footer className="border-t border-[#e4e2db]">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-5 py-7 text-[9px] uppercase tracking-[0.16em] text-[#92948b] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
           <span>Wayfell — Good things for going further.</span>
-          <span>Made for outside, wherever you find it.</span>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+            <Link href="/help" className="transition-colors hover:text-[#51574f]">Help &amp; policies</Link>
+            <span>Made for outside, wherever you find it.</span>
+          </div>
         </div>
       </footer>
     </main>
