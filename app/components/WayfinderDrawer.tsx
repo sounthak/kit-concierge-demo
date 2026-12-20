@@ -57,19 +57,19 @@ export default function WayfinderDrawer() {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         hidden={isOpen}
-        className="group fixed bottom-5 right-5 z-40 inline-flex max-w-[calc(100vw-2.5rem)] items-center gap-3 bg-[#39483d] px-4 py-3 text-left text-white shadow-xl transition-colors hover:bg-[#4b5c4d] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#84927f] sm:bottom-7 sm:right-7 sm:gap-5 sm:px-6 sm:py-4"
+        className="group fixed bottom-5 right-5 z-40 inline-flex min-h-[4.5rem] max-w-[calc(100vw-2.5rem)] items-center gap-4 border border-white/15 bg-[#39483d] px-5 py-3.5 text-left text-white shadow-[0_16px_40px_rgba(31,42,33,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#4b5c4d] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#84927f] sm:bottom-7 sm:right-7 sm:px-6 sm:py-4"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/25">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/25 bg-white/10">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5">
             <path d="m12 3 1.7 6.1L20 11l-6.3 1.9L12 19l-1.7-6.1L4 11l6.3-1.9L12 3Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
             <path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" fill="currentColor" />
           </svg>
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[10px] font-medium uppercase tracking-[0.16em]">Plan your kit</span>
-          <span className="mt-1 block truncate text-[10px] text-white/70">Chat with Wayfinder</span>
+          <span className="block truncate text-[10px] font-medium uppercase tracking-[0.16em] text-white/70">Plan your kit</span>
+          <span className="mt-1 block truncate text-sm font-medium tracking-[0.01em]">Chat with Wayfinder</span>
         </span>
-        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-4 shrink-0 transition-transform group-hover:translate-x-1">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-5 shrink-0 transition-transform group-hover:translate-x-1">
           <path d="M3.5 10h13m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.4" />
         </svg>
       </button>

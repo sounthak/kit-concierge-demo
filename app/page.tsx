@@ -12,7 +12,29 @@ function ArrowRight() {
   );
 }
 
-export default function Page() {
+const productCollections = [
+  { value: "all", label: "Shop all" },
+  { value: "clothing", label: "Clothing" },
+  { value: "packs-and-gear", label: "Packs & gear" },
+] as const;
+
+export default async function Page({ searchParams }: PageProps<"/">) {
+  const { category } = await searchParams;
+  const selectedCollection =
+    productCollections.find((collection) => collection.value === category)?.value ?? "all";
+  const visibleProducts = products.filter((product) =>
+    selectedCollection === "all" ||
+    (selectedCollection === "clothing"
+      ? product.category === "Clothing"
+      : product.category !== "Clothing"),
+  );
+  const collectionTitle =
+    selectedCollection === "clothing"
+      ? "Clothing for the long way."
+      : selectedCollection === "packs-and-gear"
+        ? "Gear for the journey."
+        : "Things worth taking.";
+
   return (
     <main className="min-h-screen bg-[#f7f6f2] text-[#20231f]">
       <div className="border-b border-[#e5e3dc] bg-[#f1f0eb] px-5 py-2 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-[#51574f]">
@@ -29,9 +51,9 @@ export default function Page() {
         </a>
 
         <nav aria-label="Main navigation" className="hidden items-center gap-9 text-[11px] font-medium uppercase tracking-[0.14em] text-[#51574f] md:flex">
-          <a href="#shop" className="transition-colors hover:text-[#26362d]">Shop all</a>
-          <a href="#shop" className="transition-colors hover:text-[#26362d]">Clothing</a>
-          <a href="#shop" className="transition-colors hover:text-[#26362d]">Packs &amp; gear</a>
+          <Link href="/?category=all#shop" className="transition-colors hover:text-[#26362d]">Shop all</Link>
+          <Link href="/?category=clothing#shop" className="transition-colors hover:text-[#26362d]">Clothing</Link>
+          <Link href="/?category=packs-and-gear#shop" className="transition-colors hover:text-[#26362d]">Packs &amp; gear</Link>
           <a href="#wayfinder" className="transition-colors hover:text-[#26362d]">Our field notes</a>
         </nav>
 
@@ -63,13 +85,13 @@ export default function Page() {
             <p className="mt-8 max-w-[390px] text-[13px] leading-6 text-white sm:text-[15px] sm:leading-7">
               Well-made things for wherever the path takes you. Chosen to go further, and stay with you longer.
             </p>
-            <a
-              href="#shop"
+            <Link
+              href="/?category=all#shop"
               className="group mt-8 inline-flex items-center gap-5 border border-white/80 bg-[#111a14]/25 px-5 py-3.5 text-[9px] font-medium uppercase tracking-[0.17em] text-white transition-colors hover:border-[#f5f2e7] hover:bg-[#f5f2e7] hover:text-[#28342c]"
             >
               Explore the collection
               <ArrowRight />
-            </a>
+            </Link>
           </div>
         </div>
         <div className="absolute inset-x-5 bottom-5 flex items-end justify-between border-t border-white/25 pt-4 text-white/70 sm:inset-x-8 sm:bottom-7 lg:inset-x-12">
@@ -83,15 +105,32 @@ export default function Page() {
           <div className="mb-9 flex flex-col justify-between gap-5 sm:mb-12 sm:flex-row sm:items-end">
             <div>
               <p className="mb-4 text-[10px] font-medium uppercase tracking-[0.2em] text-[#85887f]">Chosen for the journey</p>
-              <h2 className="font-serif text-4xl tracking-[-0.05em] text-[#292d28] sm:text-5xl">Things worth taking.</h2>
+              <h2 className="font-serif text-4xl tracking-[-0.05em] text-[#292d28] sm:text-5xl">{collectionTitle}</h2>
             </div>
-            <a href="#shop" className="inline-flex items-center gap-3 self-start border-b border-[#b8b9b1] pb-2 text-[10px] uppercase tracking-[0.15em] text-[#63675f] transition-colors hover:border-[#606f60] hover:text-[#313b33] sm:self-auto">
+            <Link href="/?category=all#shop" className="inline-flex items-center gap-3 self-start border-b border-[#b8b9b1] pb-2 text-[10px] uppercase tracking-[0.15em] text-[#63675f] transition-colors hover:border-[#606f60] hover:text-[#313b33] sm:self-auto">
               View everything <ArrowRight />
-            </a>
+            </Link>
           </div>
 
+          <nav aria-label="Product categories" className="mb-8 flex gap-6 border-b border-[#deddd5] text-[10px] font-medium uppercase tracking-[0.15em] sm:mb-10 sm:gap-8">
+            {productCollections.map((collection) => (
+              <Link
+                key={collection.value}
+                href={`/?category=${collection.value}#shop`}
+                aria-current={selectedCollection === collection.value ? "page" : undefined}
+                className={`border-b-2 pb-3 transition-colors ${
+                  selectedCollection === collection.value
+                    ? "border-[#596b5d] text-[#26362d]"
+                    : "border-transparent text-[#777a71] hover:text-[#313b33]"
+                }`}
+              >
+                {collection.label}
+              </Link>
+            ))}
+          </nav>
+
           <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-12 lg:grid-cols-3">
-            {products.map((product) => (
+            {visibleProducts.map((product) => (
               <article id={product.id} key={product.name} className="scroll-mt-8">
                 <Link href={`/products/${product.id}`} className="group block">
                   <div className="relative aspect-square overflow-hidden bg-[#e8e6de]">
