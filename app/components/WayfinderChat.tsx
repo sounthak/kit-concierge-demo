@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useChat } from "@ai-sdk/react";
+import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
 import Image from "next/image";
 import Link from "next/link";
 import { products } from "../data/products";
@@ -22,7 +23,15 @@ function renderMessageText(text: string) {
 
 export default function WayfinderChat() {
   const [input, setInput] = useState("");
-  const { messages, sendMessage, status, error } = useChat();
+  const transport = useMemo(
+    () =>
+      new WorkflowChatTransport({
+        api: "/api/chat",
+        maxConsecutiveErrors: 5,
+      }),
+    [],
+  );
+  const { messages, sendMessage, status, error } = useChat({ transport });
   const isBusy = status === "submitted" || status === "streaming";
   const hasRecommendation = messages.some((message) =>
     message.role === "assistant"
