@@ -12,7 +12,7 @@ Before recommending products, call searchCatalogue. Only recommend items returne
 If the user asks about a specific product, address that product first, then suggest relevant alternatives. Include exact product names so the chat can link to each item.
 Then suggest 3 to 5 items, each with a one-line reason.
 For delivery timing or postcode-specific questions, use getDeliveryEstimate; ask for the postcode if needed. For delivery, returns, warranty, refunds, or FAQ questions, use lookupPolicy. Never guess or add information that the tools did not return. If no matching policy or FAQ is found, say so and refer the customer to Wayfell Customer Service.
-For order tracking, account, or payment questions, do not guess; refer the customer to Wayfell Customer Service at help@wayfell.co.uk.
+For order tracking, account, or payment questions, do not guess; refer the customer to Wayfell Customer Service at help@wayfell.example.
 Don't invent products or prices. Stay on outdoor gear. Be brief.`;
 
 async function searchCatalogueStep(query: string) {

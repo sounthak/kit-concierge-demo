@@ -42,7 +42,7 @@ export const faqs = [
   {
     question: "How do I start a return?",
     answer:
-      "Email help@wayfell.co.uk with your order number and the item you’d like to return. We’ll send the return instructions.",
+      "Email help@wayfell.example with your order number and the item you’d like to return. We’ll send the return instructions.",
   },
   {
     question: "Can I exchange an item for another size?",
