@@ -1,20 +1,41 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import CartLink from "../../components/CartLink";
 import ProductPurchaseActions from "../../components/ProductPurchaseActions";
-import { products } from "../../data/products";
+import { getProducts } from "../../data/catalogue";
 
 export async function generateStaticParams() {
+  const products = await getProducts();
   return products.map(({ id }) => ({ id }));
 }
 
-export default async function ProductPage({
+export default function ProductPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#f7f6f2] text-[#20231f]">
+          <p role="status" className="p-8 text-sm text-[#74776f]">Loading product...</p>
+        </main>
+      }
+    >
+      <ProductContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ProductContent({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const products = await getProducts();
   const product = products.find((item) => item.id === id);
 
   if (!product) {

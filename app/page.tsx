@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import CartLink from "./components/CartLink";
 import WayfinderDrawer from "./components/WayfinderDrawer";
-import { products } from "./data/products";
+import { getProducts } from "./data/catalogue";
 
 function ArrowRight() {
   return (
@@ -18,23 +19,7 @@ const productCollections = [
   { value: "packs-and-gear", label: "Packs & gear" },
 ] as const;
 
-export default async function Page({ searchParams }: PageProps<"/">) {
-  const { category } = await searchParams;
-  const selectedCollection =
-    productCollections.find((collection) => collection.value === category)?.value ?? "all";
-  const visibleProducts = products.filter((product) =>
-    selectedCollection === "all" ||
-    (selectedCollection === "clothing"
-      ? product.category === "Clothing"
-      : product.category !== "Clothing"),
-  );
-  const collectionTitle =
-    selectedCollection === "clothing"
-      ? "Clothing for the long way."
-      : selectedCollection === "packs-and-gear"
-        ? "Gear for the journey."
-        : "Things worth taking.";
-
+export default function Page({ searchParams }: PageProps<"/">) {
   return (
     <main className="min-h-screen bg-[#f7f6f2] text-[#20231f]">
       <div className="border-b border-[#e5e3dc] bg-[#f1f0eb] px-5 py-2 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-[#51574f]">
@@ -100,63 +85,17 @@ export default async function Page({ searchParams }: PageProps<"/">) {
         </div>
       </section>
 
-      <section id="shop" className="border-t border-[#e4e2db] bg-[#f2f1ed]">
-        <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
-          <div className="mb-9 flex flex-col justify-between gap-5 sm:mb-12 sm:flex-row sm:items-end">
-            <div>
-              <p className="mb-4 text-[10px] font-medium uppercase tracking-[0.2em] text-[#85887f]">Chosen for the journey</p>
-              <h2 className="font-serif text-4xl tracking-[-0.05em] text-[#292d28] sm:text-5xl">{collectionTitle}</h2>
+      <Suspense
+        fallback={
+          <section id="shop" className="border-t border-[#e4e2db] bg-[#f2f1ed]">
+            <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
+              <p role="status" className="text-sm text-[#74776f]">Loading the collection...</p>
             </div>
-            <Link href="/?category=all#shop" className="inline-flex items-center gap-3 self-start border-b border-[#b8b9b1] pb-2 text-[10px] uppercase tracking-[0.15em] text-[#63675f] transition-colors hover:border-[#606f60] hover:text-[#313b33] sm:self-auto">
-              View everything <ArrowRight />
-            </Link>
-          </div>
-
-          <nav aria-label="Product categories" className="mb-8 flex gap-6 border-b border-[#deddd5] text-[10px] font-medium uppercase tracking-[0.15em] sm:mb-10 sm:gap-8">
-            {productCollections.map((collection) => (
-              <Link
-                key={collection.value}
-                href={`/?category=${collection.value}#shop`}
-                aria-current={selectedCollection === collection.value ? "page" : undefined}
-                className={`border-b-2 pb-3 transition-colors ${
-                  selectedCollection === collection.value
-                    ? "border-[#596b5d] text-[#26362d]"
-                    : "border-transparent text-[#777a71] hover:text-[#313b33]"
-                }`}
-              >
-                {collection.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-12 lg:grid-cols-3">
-            {visibleProducts.map((product) => (
-              <article id={product.id} key={product.name} className="scroll-mt-8">
-                <Link href={`/products/${product.id}`} className="group block">
-                  <div className="relative aspect-square overflow-hidden bg-[#e8e6de]">
-                    <Image
-                      src={product.image}
-                      alt={product.alt}
-                      fill
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 29vw"
-                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#171c18]/10 via-transparent to-transparent" />
-                  </div>
-                  <div className="flex items-start justify-between gap-2 pt-4 sm:pt-5">
-                    <div>
-                      <p className="text-[8px] uppercase tracking-[0.16em] text-[#8b8d84] sm:text-[9px]">{product.category}</p>
-                      <h3 className="mt-1.5 font-serif text-[16px] leading-tight tracking-[-0.02em] text-[#30332e] sm:text-xl">{product.name}</h3>
-                      <p className="mt-2 hidden text-[11px] text-[#878980] sm:block">{product.note}</p>
-                    </div>
-                    <span className="pt-4 text-[11px] text-[#4f534c] sm:pt-5 sm:text-xs">{product.price}</span>
-                  </div>
-                </Link>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+          </section>
+        }
+      >
+        <ProductCollection searchParams={searchParams} />
+      </Suspense>
 
       <section id="wayfinder" className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-8 px-5 py-16 sm:px-8 sm:py-20 md:flex-row md:items-center lg:px-12 lg:py-24">
         <div className="max-w-[600px]">
@@ -177,5 +116,88 @@ export default async function Page({ searchParams }: PageProps<"/">) {
         </div>
       </footer>
     </main>
+  );
+}
+
+async function ProductCollection({
+  searchParams,
+}: {
+  searchParams: PageProps<"/">["searchParams"];
+}) {
+  const { category } = await searchParams;
+  const products = await getProducts();
+  const selectedCollection =
+    productCollections.find((collection) => collection.value === category)?.value ?? "all";
+  const visibleProducts = products.filter((product) =>
+    selectedCollection === "all" ||
+    (selectedCollection === "clothing"
+      ? product.category === "Clothing"
+      : product.category !== "Clothing"),
+  );
+  const collectionTitle =
+    selectedCollection === "clothing"
+      ? "Clothing for the long way."
+      : selectedCollection === "packs-and-gear"
+        ? "Gear for the journey."
+        : "Things worth taking.";
+
+  return (
+    <section id="shop" className="border-t border-[#e4e2db] bg-[#f2f1ed]">
+      <div className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
+        <div className="mb-9 flex flex-col justify-between gap-5 sm:mb-12 sm:flex-row sm:items-end">
+          <div>
+            <p className="mb-4 text-[10px] font-medium uppercase tracking-[0.2em] text-[#85887f]">Chosen for the journey</p>
+            <h2 className="font-serif text-4xl tracking-[-0.05em] text-[#292d28] sm:text-5xl">{collectionTitle}</h2>
+          </div>
+          <Link href="/?category=all#shop" className="inline-flex items-center gap-3 self-start border-b border-[#b8b9b1] pb-2 text-[10px] uppercase tracking-[0.15em] text-[#63675f] transition-colors hover:border-[#606f60] hover:text-[#313b33] sm:self-auto">
+            View everything <ArrowRight />
+          </Link>
+        </div>
+
+        <nav aria-label="Product categories" className="mb-8 flex gap-6 border-b border-[#deddd5] text-[10px] font-medium uppercase tracking-[0.15em] sm:mb-10 sm:gap-8">
+          {productCollections.map((collection) => (
+            <Link
+              key={collection.value}
+              href={`/?category=${collection.value}#shop`}
+              aria-current={selectedCollection === collection.value ? "page" : undefined}
+              className={`border-b-2 pb-3 transition-colors ${
+                selectedCollection === collection.value
+                  ? "border-[#596b5d] text-[#26362d]"
+                  : "border-transparent text-[#777a71] hover:text-[#313b33]"
+              }`}
+            >
+              {collection.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-12 lg:grid-cols-3">
+          {visibleProducts.map((product) => (
+            <article id={product.id} key={product.name} className="scroll-mt-8">
+              <Link href={`/products/${product.id}`} className="group block">
+                <div className="relative aspect-square overflow-hidden bg-[#e8e6de]">
+                  <Image
+                    src={product.image}
+                    alt={product.alt}
+                    fill
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 29vw"
+                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#171c18]/10 via-transparent to-transparent" />
+                </div>
+                <div className="flex items-start justify-between gap-2 pt-4 sm:pt-5">
+                  <div>
+                    <p className="text-[8px] uppercase tracking-[0.16em] text-[#8b8d84] sm:text-[9px]">{product.category}</p>
+                    <h3 className="mt-1.5 font-serif text-[16px] leading-tight tracking-[-0.02em] text-[#30332e] sm:text-xl">{product.name}</h3>
+                    <p className="mt-2 hidden text-[11px] text-[#878980] sm:block">{product.note}</p>
+                  </div>
+                  <span className="pt-4 text-[11px] text-[#4f534c] sm:pt-5 sm:text-xs">{product.price}</span>
+                </div>
+              </Link>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

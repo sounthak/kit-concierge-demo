@@ -229,8 +229,12 @@ function catalogueSumsUpTo(maximum) {
   const oneOrMore = new Set();
   const twoOrMore = new Set();
   for (const price of cataloguePrices) {
-    for (const sum of oneOrMore) {
-      if (sum + price <= maximum) twoOrMore.add(sum + price);
+    for (const sum of [...oneOrMore]) {
+      if (sum + price <= maximum) {
+        const combined = sum + price;
+        oneOrMore.add(combined);
+        twoOrMore.add(combined);
+      }
     }
     oneOrMore.add(price);
   }
