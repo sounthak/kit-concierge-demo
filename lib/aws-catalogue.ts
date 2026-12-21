@@ -3,7 +3,7 @@ import { products } from "../app/data/products";
 
 export async function searchCatalogue(query: string, apiKey?: string) {
 	// Decision: Fail closed so missing or incorrect credentials cannot access the stub.
-	if (apiKey !== process.env.CATALOGUE_API_KEY) {
+	if (!process.env.CATALOGUE_API_KEY || apiKey !== process.env.CATALOGUE_API_KEY) {
 		throw new Error("unauthorised");
 	}
 
