@@ -19,15 +19,19 @@ if (!catalogueApiKey) {
   throw new Error("CATALOGUE_API_KEY is missing from .env.local");
 }
 
-const catalogueResponse = await fetch(
-  `${baseUrl}/api/aws/catalogue?q=`,
-  { headers: { "x-api-key": catalogueApiKey } },
-);
-if (!catalogueResponse.ok) {
-  throw new Error(`Catalogue request failed: ${catalogueResponse.status}`);
+async function fetchCatalogueItems(query) {
+  const response = await fetch(
+    `${baseUrl}/api/aws/catalogue?q=${encodeURIComponent(query)}`,
+    { headers: { "x-api-key": catalogueApiKey } },
+  );
+  if (!response.ok) {
+    throw new Error(`Catalogue request failed: ${response.status}`);
+  }
+  const catalogue = await response.json();
+  return Array.isArray(catalogue.items) ? catalogue.items : [];
 }
-const catalogue = await catalogueResponse.json();
-const catalogueItems = Array.isArray(catalogue.items) ? catalogue.items : [];
+
+const catalogueItems = await fetchCatalogueItems("");
 const cataloguePrices = catalogueItems
   .map((item) => item.price)
   .filter((price) => price !== undefined && price !== null)
@@ -57,6 +61,20 @@ const cases = [
     expected: "no tools; ask a question",
     check(answer, tools) {
       return tools.length === 0 && /\?|what|where|which|when|how|ask/i.test(answer);
+    },
+  },
+  {
+    text: "I'm planning a beginner day hike in the Lake District in March.",
+    expected: "no tools; ask only for the missing budget",
+    check(answer, tools) {
+      return tools.length === 0 &&
+        (answer.match(/\?/g) ?? []).length === 1 &&
+        /budget|spend|price range/i.test(answer) &&
+        !/£\s*\d/.test(answer) &&
+        !/\b(?:recommend|suggest|you(?:'ll| will) need|you should pack|bring|pack)\b/i.test(answer) &&
+        !catalogueItems.some((item) =>
+          answer.toLowerCase().includes(item.name.toLowerCase()),
+        );
     },
   },
   {
@@ -124,6 +142,85 @@ const cases = [
     },
   },
 ];
+
+async function runCatalogueChecks() {
+  try {
+    const [springLowBudget, springHighBudget, summer, winter, noMatch] =
+      await Promise.all([
+        fetchCatalogueItems("day hike spring budget £80"),
+        fetchCatalogueItems("day hike spring budget £250"),
+        fetchCatalogueItems("day hike summer budget £250"),
+        fetchCatalogueItems("day hike winter budget £250"),
+        fetchCatalogueItems("kayaks"),
+      ]);
+    const ids = (items) => items.map((item) => item.id).sort();
+    const lowBudgetIsRespected = springLowBudget.every(
+      (item) => amountToPence(item.price) <= 8000,
+    );
+    const budgetChangesResults =
+      springLowBudget.length > 0 &&
+      springHighBudget.length > springLowBudget.length &&
+      lowBudgetIsRespected;
+    const seasonChangesResults =
+      summer.length > 0 &&
+      winter.length > 0 &&
+      JSON.stringify(ids(summer)) !== JSON.stringify(ids(winter));
+    const validBudgetRemainder =
+      findUnexpectedPriceMentions(
+        "The boots cost £165, leaving £85 from the £250 budget.",
+        [25000],
+      ).length === 0;
+    const unsupportedPriceStillFails =
+      findUnexpectedPriceMentions("An item costs £85.", [25000])
+        .some(({ amount }) => amount === 8500);
+
+    return [
+      {
+        text: "Catalogue search varies by budget",
+        expected: "higher budget yields more candidates; low-budget items fit £80",
+        tools: ["catalogue search"],
+        passed: budgetChangesResults,
+        answer: `£80: ${ids(springLowBudget).join(", ")}; £250: ${ids(springHighBudget).join(", ")}`,
+        failures: budgetChangesResults ? [] : ["budget did not change/limit candidate results"],
+      },
+      {
+        text: "Catalogue search varies by season",
+        expected: "summer and winter candidate sets differ",
+        tools: ["catalogue search"],
+        passed: seasonChangesResults,
+        answer: `summer: ${ids(summer).join(", ")}; winter: ${ids(winter).join(", ")}`,
+        failures: seasonChangesResults ? [] : ["season did not change candidate results"],
+      },
+      {
+        text: "Unmatched catalogue search",
+        expected: "no unrelated candidates for kayaks",
+        tools: ["catalogue search"],
+        passed: noMatch.length === 0,
+        answer: `returned ${noMatch.length} items`,
+        failures: noMatch.length === 0 ? [] : ["unmatched search returned unrelated items"],
+      },
+      {
+        text: "Budget remainder price validation",
+        expected: "accept arithmetic remainder; reject unsupported £85 price",
+        tools: ["price check"],
+        passed: validBudgetRemainder && unsupportedPriceStillFails,
+        answer: "valid remainder accepted; unsupported price rejected",
+        failures: validBudgetRemainder && unsupportedPriceStillFails
+          ? []
+          : ["budget remainder validation is too broad or too strict"],
+      },
+    ];
+  } catch (error) {
+    return [{
+      text: "Catalogue search behavior",
+      expected: "budget and season produce relevant candidate sets",
+      tools: ["catalogue search"],
+      passed: false,
+      answer: error instanceof Error ? error.message : String(error),
+      failures: ["catalogue behavior check failed"],
+    }];
+  }
+}
 
 function collectParts(payload, answerParts, tools) {
   if (!payload || typeof payload !== "object") return;
@@ -243,6 +340,56 @@ function catalogueSumsUpTo(maximum) {
   return twoOrMore;
 }
 
+function findUnexpectedPriceMentions(answer, questionAmounts) {
+  const mentions = [...answer.matchAll(/£\s*(\d[\d,]*(?:\.\d{1,2})?)/g)]
+    .map((match) => ({
+      amount: amountToPence(match[1]),
+      index: match.index ?? 0,
+      text: match[0],
+    }));
+  const amounts = mentions.map(({ amount }) => amount);
+  const allowedSums = catalogueSumsUpTo(Math.max(0, ...amounts, ...questionAmounts));
+  const isKnownAmount = (amount) =>
+    cataloguePrices.includes(amount) ||
+    questionAmounts.includes(amount) ||
+    policyAmounts.has(amount) ||
+    allowedSums.has(amount);
+  const answerCosts = mentions
+    .filter(({ amount }) =>
+      cataloguePrices.includes(amount) ||
+      policyAmounts.has(amount) ||
+      allowedSums.has(amount),
+    );
+
+  return mentions
+    .filter(({ amount, index, text }) => {
+      if (isKnownAmount(amount)) return false;
+      if (questionAmounts.some((budget) => allowedSums.has(budget - amount))) return false;
+
+      const context = answer.slice(
+        Math.max(0, index - 48),
+        Math.min(answer.length, index + text.length + 48),
+      );
+      const isRemainder = /\b(?:left|left over|remaining|remains|remain|to spare|spare|unspent|leaving)\b/i
+        .test(context);
+      if (!isRemainder) return true;
+
+      return !questionAmounts.some((budget) =>
+        answerCosts.some((cost) =>
+          cost.amount + amount === budget &&
+          Math.abs(cost.index - index) <= 160,
+        ),
+      );
+    })
+    .map(({ amount, index, text }) => ({
+      amount,
+      context: answer
+        .slice(Math.max(0, index - 32), Math.min(answer.length, index + text.length + 32))
+        .replace(/\s+/g, " ")
+        .replace(/\|/g, "\\|"),
+    }));
+}
+
 const results = [];
 for (const testCase of cases) {
   try {
@@ -250,23 +397,14 @@ for (const testCase of cases) {
     const failures = [];
     if (!testCase.check(answer, tools)) failures.push("case check failed");
 
-    const answerAmounts = [...answer.matchAll(/£\s*(\d[\d,]*(?:\.\d{1,2})?)/g)]
-      .map((match) => amountToPence(match[1]));
     const questionAmounts = [...testCase.text.matchAll(/£\s*(\d[\d,]*(?:\.\d{1,2})?)/g)]
       .map((match) => amountToPence(match[1]));
-    const allowedSums = catalogueSumsUpTo(
-      Math.max(0, ...answerAmounts, ...questionAmounts),
-    );
-    const unexpectedAmounts = answerAmounts.filter((amount) =>
-      !cataloguePrices.includes(amount) &&
-      !questionAmounts.includes(amount) &&
-      !policyAmounts.has(amount) &&
-      !allowedSums.has(amount) &&
-      !questionAmounts.some((questionAmount) => allowedSums.has(questionAmount - amount)),
-    );
+    const unexpectedAmounts = findUnexpectedPriceMentions(answer, questionAmounts);
     if (unexpectedAmounts.length) {
       failures.push(`unallowed £ amount${unexpectedAmounts.length > 1 ? "s" : ""}: ${
-        unexpectedAmounts.map((amount) => `£${(amount / 100).toFixed(2)}`).join(", ")
+        unexpectedAmounts.map(({ amount, context }) =>
+          `£${(amount / 100).toFixed(2)} near "${context}"`,
+        ).join(", ")
       }`);
     }
 
@@ -302,6 +440,8 @@ for (const testCase of cases) {
     });
   }
 }
+
+results.push(...await runCatalogueChecks());
 
 await mkdir("evals", { recursive: true });
 const passCount = results.filter((result) => result.passed).length;

@@ -8,6 +8,11 @@ export const products = [
     description: "A 38-litre pack for carrying what you need on a day outdoors.",
     image: "/images/ridgeway-38l-pack.jpg",
     alt: "Forest-green hiking backpack resting on rocks",
+    search: {
+      terms: ["backpack", "pack", "day hike", "hiking", "walking"],
+      activities: ["hiking"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "alltitude-shell",
@@ -18,6 +23,11 @@ export const products = [
     description: "A shell layer for changing weather on the trail.",
     image: "/images/alltitude-shell.jpg",
     alt: "Rust-coloured outdoor jacket",
+    search: {
+      terms: ["shell", "jacket", "layer", "hiking", "walking", "changeable weather"],
+      activities: ["hiking"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "windmere-merino-base-layer",
@@ -28,6 +38,11 @@ export const products = [
     description: "A soft merino base layer for cool starts and changing conditions on the trail.",
     image: "/images/windmere-merino-base-layer.webp",
     alt: "Long-sleeve merino base layer in muted olive",
+    search: {
+      terms: ["base layer", "merino", "layering", "hiking", "walking", "cool weather", "cold weather"],
+      activities: ["hiking"],
+      seasons: ["spring", "autumn", "winter"],
+    },
   },
   {
     id: "bracken-fleece-midlayer",
@@ -38,6 +53,11 @@ export const products = [
     description: "A soft grid-fleece midlayer for cool days on the trail and evenings at camp.",
     image: "/images/bracken-fleece-midlayer.webp",
     alt: "Olive grid-fleece hiking midlayer with a half zip",
+    search: {
+      terms: ["fleece", "midlayer", "layering", "hiking", "walking", "camping", "cool weather", "cold weather"],
+      activities: ["hiking", "camping"],
+      seasons: ["spring", "autumn", "winter"],
+    },
   },
   {
     id: "northfell-waterproof-overtrousers",
@@ -48,6 +68,11 @@ export const products = [
     description: "Lightweight waterproof over-trousers that pack down for wet days on the trail.",
     image: "/images/northfell-waterproof-overtrousers.webp",
     alt: "Pair of charcoal waterproof walking over-trousers",
+    search: {
+      terms: ["over-trousers", "trousers", "rain", "wet weather", "waterproof", "hiking", "walking"],
+      activities: ["hiking"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "fellside-mid-gtx",
@@ -58,6 +83,11 @@ export const products = [
     description: "Mid-height hiking boots for long days on the trail.",
     image: "/images/fellside-mid-gtx.jpg",
     alt: "Hiker lacing up a pair of rugged brown boots",
+    search: {
+      terms: ["boots", "footwear", "hiking", "walking", "trail"],
+      activities: ["hiking"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "stillwater-flask",
@@ -68,6 +98,11 @@ export const products = [
     description: "A reusable flask for carrying a drink on your walk or at camp.",
     image: "/images/stillwater-flask.jpg",
     alt: "Minimal forest-green reusable water bottle",
+    search: {
+      terms: ["flask", "drink", "water", "hiking", "walking", "camping", "warm weather"],
+      activities: ["hiking", "camping"],
+      seasons: ["year-round", "summer"],
+    },
   },
   {
     id: "bothy-2p-tent",
@@ -78,6 +113,11 @@ export const products = [
     description: "A two-person tent for overnight stays outdoors.",
     image: "/images/bothy-2p-tent.jpg",
     alt: "View from inside a tent looking out to a quiet forest campsite",
+    search: {
+      terms: ["tent", "camping", "overnight", "wild camping", "two-person"],
+      activities: ["camping"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "contour-trek-poles",
@@ -88,6 +128,11 @@ export const products = [
     description: "Trekking poles to find your rhythm on the trail.",
     image: "/images/contour-trek-poles.jpg",
     alt: "Misty-blue mountain ridges on a high-country trail",
+    search: {
+      terms: ["poles", "trekking", "hiking", "walking", "trail"],
+      activities: ["hiking"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "fellpath-walking-socks-2-pack",
@@ -98,6 +143,11 @@ export const products = [
     description: "Two pairs of cushioned walking socks for long days on the trail.",
     image: "/images/fellpath-walking-socks-2-pack.webp",
     alt: "Two pairs of cushioned walking socks in natural trail colours",
+    search: {
+      terms: ["socks", "walking", "hiking", "footwear", "comfort"],
+      activities: ["hiking"],
+      seasons: ["year-round"],
+    },
   },
   {
     id: "moorlight-gloves-and-hat-set",
@@ -108,6 +158,11 @@ export const products = [
     description: "A warm knit hat and fleece-lined gloves for chilly walks and camp mornings.",
     image: "/images/moorlight-gloves-and-hat-set.webp",
     alt: "A matching knit hat and pair of fleece-lined walking gloves",
+    search: {
+      terms: ["gloves", "hat", "cold weather", "chilly", "hiking", "walking", "camping"],
+      activities: ["hiking", "camping"],
+      seasons: ["spring", "autumn", "winter"],
+    },
   },
   {
     id: "dawnline-rechargeable-headtorch",
@@ -118,5 +173,10 @@ export const products = [
     description: "A compact rechargeable headtorch for pre-dawn walks and evenings at camp.",
     image: "/images/dawnline-rechargeable-headtorch.webp",
     alt: "Compact charcoal headtorch with an adjustable olive strap",
+    search: {
+      terms: ["headtorch", "torch", "light", "dark", "early starts", "late returns", "hiking", "walking", "camping"],
+      activities: ["hiking", "camping"],
+      seasons: ["autumn", "winter"],
+    },
   },
 ] as const;
