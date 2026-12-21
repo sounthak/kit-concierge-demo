@@ -15,6 +15,7 @@ For delivery timing or postcode-specific questions, use getDeliveryEstimate; ask
 For order tracking, account, or payment questions, do not guess; refer the customer to Wayfell Customer Service at help@wayfell.example.
 Don't invent products or prices. Stay on outdoor gear. Be brief.`;
 
+// Decision: Put tool work in "use step" functions so Workflow can persist and replay each call.
 async function searchCatalogueStep(query: string) {
   "use step";
   return searchCatalogue(query, process.env.CATALOGUE_API_KEY);
@@ -33,6 +34,7 @@ async function lookupPolicyStep(topic: string) {
 export async function wayfinder(messages: UIMessage[]) {
   "use workflow";
 
+  // Decision: Keep this switch to exercise provider failover without changing the normal model.
   const model =
     process.env.DEMO_FAILOVER === "1"
       ? "anthropic/claude-unavailable-demo"
@@ -42,6 +44,7 @@ export async function wayfinder(messages: UIMessage[]) {
     model,
     providerOptions: {
       gateway: {
+        // Decision: Prefer Bedrock, then Anthropic, with Gemini as the final model fallback.
         order: ["bedrock", "anthropic"],
         models: ["google/gemini-3.1-pro-preview"],
       },
@@ -74,6 +77,7 @@ export async function wayfinder(messages: UIMessage[]) {
   await agent.stream({
     messages: await convertToModelMessages(messages),
     writable: getWritable<ModelCallStreamPart>(),
+    // Decision: Bound each run to five model/tool steps.
     stopWhen: isStepCount(5),
   });
 }

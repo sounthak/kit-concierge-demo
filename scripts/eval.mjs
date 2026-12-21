@@ -213,6 +213,7 @@ async function postCase(testCase) {
 }
 
 function amountToPence(amount) {
+  // Decision: Compare integer pence to avoid floating-point currency rounding.
   const normalized = String(amount).replace(/,/g, "").replace(/^£/, "").trim();
   if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return NaN;
   return Math.round(Number(normalized) * 100);
@@ -225,6 +226,7 @@ function extractPhones(text) {
     .map((phone) => phone.replace(/\D/g, ""));
 }
 
+// Decision: Check valid multi-item totals rather than weakening price checks to any catalogue price.
 function catalogueSumsUpTo(maximum) {
   const oneOrMore = new Set();
   const twoOrMore = new Set();

@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { products } from "./products";
 
+// Decision: Cache these deterministic reads and share a tag for targeted revalidation.
 export async function getProducts() {
   "use cache";
   cacheLife("hours");
