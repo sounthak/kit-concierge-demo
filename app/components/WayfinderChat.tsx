@@ -33,6 +33,42 @@ export default function WayfinderChat() {
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
   const isBusy = status === "submitted" || status === "streaming";
+  const latestUserMessageIndex = messages.reduce(
+    (latestIndex, message, index) => message.role === "user" ? index : latestIndex,
+    -1,
+  );
+  const latestAssistantMessage = messages
+    .slice(latestUserMessageIndex + 1)
+    .reverse()
+    .find((message) => message.role === "assistant");
+  const latestAssistantParts = latestAssistantMessage?.parts ?? [];
+  const hasAssistantText = latestAssistantParts.some(
+    (part) => part.type === "text" && part.text.length > 0,
+  );
+  const hasToolOutput = latestAssistantParts.some(
+    (part) =>
+      (part.type.startsWith("tool-") || part.type === "dynamic-tool")
+      && "state" in part
+      && part.state === "output-available",
+  );
+  const hasInProgressTool = (toolName: string) => latestAssistantParts.some(
+    (part) =>
+      (part.type === `tool-${toolName}`
+        || (part.type === "dynamic-tool" && part.toolName === toolName))
+      && "state" in part
+      && (part.state === "input-streaming" || part.state === "input-available"),
+  );
+  const progressLabel = !isBusy || hasAssistantText
+    ? undefined
+    : hasToolOutput
+      ? "Putting your kit together..."
+      : hasInProgressTool("searchCatalogue")
+        ? "Checking the catalogue..."
+        : hasInProgressTool("getDeliveryEstimate")
+          ? "Checking delivery..."
+          : hasInProgressTool("lookupPolicy")
+            ? "Looking up our policies..."
+            : "Thinking...";
   const hasRecommendation = messages.some((message) =>
     message.role === "assistant"
     && products.some((product) =>
@@ -195,14 +231,14 @@ export default function WayfinderChat() {
                 </div>
               );
             })}
-            {status === "streaming" && (
-              <div className="flex items-center gap-2 text-[10px] text-[#858a80]" role="status" aria-label="Wayfinder is typing">
+            {progressLabel && (
+              <div className="flex items-center gap-2 text-[10px] text-[#858a80]" role="status">
                 <span className="flex gap-1">
                   <span className="size-1 rounded-full bg-[#788575]" />
                   <span className="size-1 rounded-full bg-[#788575]" />
                   <span className="size-1 rounded-full bg-[#788575]" />
                 </span>
-                Wayfinder is thinking
+                {progressLabel}
               </div>
             )}
           </>
