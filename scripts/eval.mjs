@@ -20,10 +20,18 @@ if (!catalogueApiKey) {
 }
 
 async function fetchCatalogueItems(query) {
-  const response = await fetch(
-    `${baseUrl}/api/aws/catalogue?q=${encodeURIComponent(query)}`,
-    { headers: { "x-api-key": catalogueApiKey } },
-  );
+  let response;
+  try {
+    response = await fetch(
+      `${baseUrl}/api/aws/catalogue?q=${encodeURIComponent(query)}`,
+      { headers: { "x-api-key": catalogueApiKey } },
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not connect to ${baseUrl}. Start the app with "npm run dev" before running the eval.`,
+      { cause: error },
+    );
+  }
   if (!response.ok) {
     throw new Error(`Catalogue request failed: ${response.status}`);
   }
@@ -220,6 +228,43 @@ async function runCatalogueChecks() {
       failures: ["catalogue behavior check failed"],
     }];
   }
+}
+
+// Decision: Test recall, not only precision, by requiring known relevant products for varied query forms.
+async function runSearchRecallChecks() {
+  const cases = [
+    { query: "tents", expectedId: "bothy-2p-tent" },
+    { query: "a tent", expectedId: "bothy-2p-tent" },
+    { query: "jackets", expectedId: "alltitude-shell" },
+    { query: "a jacket", expectedId: "alltitude-shell" },
+    { query: "coat", expectedId: "alltitude-shell" },
+    { query: "boots", expectedId: "fellside-mid-gtx" },
+    { query: "socks", expectedId: "fellpath-walking-socks-2-pack" },
+  ];
+
+  return Promise.all(cases.map(async ({ query, expectedId }) => {
+    try {
+      const items = await fetchCatalogueItems(query);
+      const passed = items.some((item) => item.id === expectedId);
+      return {
+        text: `Catalogue search recalls ${expectedId} for "${query}"`,
+        expected: expectedId,
+        tools: ["catalogue search"],
+        passed,
+        answer: `returned ${items.map((item) => item.id).join(", ") || "no items"}`,
+        failures: passed ? [] : [`expected product ${expectedId} was not returned`],
+      };
+    } catch (error) {
+      return {
+        text: `Catalogue search recalls ${expectedId} for "${query}"`,
+        expected: expectedId,
+        tools: ["catalogue search"],
+        passed: false,
+        answer: error instanceof Error ? error.message : String(error),
+        failures: ["catalogue recall check failed"],
+      };
+    }
+  }));
 }
 
 function collectParts(payload, answerParts, tools) {
@@ -442,6 +487,7 @@ for (const testCase of cases) {
 }
 
 results.push(...await runCatalogueChecks());
+results.push(...await runSearchRecallChecks());
 
 await mkdir("evals", { recursive: true });
 const passCount = results.filter((result) => result.passed).length;

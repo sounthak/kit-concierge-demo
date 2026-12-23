@@ -36,8 +36,34 @@ const ignoredQueryTerms = new Set([
 	"with",
 ]);
 
+const synonyms: Record<string, string> = {
+	coat: "jacket",
+	rucksack: "backpack",
+	headlamp: "headtorch",
+};
+
+function stemWord(word: string) {
+	if (word.length <= 3) return word;
+	if (word.endsWith("ies")) return `${word.slice(0, -3)}y`;
+	if (["ses", "xes", "ches", "shes"].some((suffix) => word.endsWith(suffix))) {
+		return word.slice(0, -2);
+	}
+	if (word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
+	return word;
+}
+
+// Decision: Normalize query and product words identically so plurals and synonyms can recall the same items.
 const normalize = (value: string) =>
-	value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+	value.toLowerCase()
+		.replace(/[^a-z0-9]+/g, " ")
+		.trim()
+		.split(/\s+/)
+		.filter(Boolean)
+		.map((word) => {
+			const stemmedWord = stemWord(word);
+			return synonyms[stemmedWord] ?? stemmedWord;
+		})
+		.join(" ");
 
 function includesPhrase(query: string, phrase: string) {
 	return ` ${query} `.includes(` ${normalize(phrase)} `);
