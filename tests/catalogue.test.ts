@@ -47,6 +47,20 @@ test("season and budget still filter", async () => {
   assert.ok(items.length > 0 && items.every(({ price }) => Number(price.slice(1)) <= 80));
 });
 
+test("the suggested kit is in stock, within budget, returned, and added up", async () => {
+  const trips = ["day hike march", "wild camping summer", "walking winter"];
+  const cases = [30, 80, 150, 250, 400, 900].flatMap((budget) => trips.map((trip) => ({ budget, trip })));
+  await Promise.all(cases.map(async ({ budget, trip }) => {
+    const { items, suggestedKit } = await searchCatalogue(`${trip} beginner budget £${budget}`, "test");
+    assert.ok(suggestedKit);
+    const chosen = suggestedKit.itemIds.map((id) => items.find((item) => item.id === id));
+    assert.ok(chosen.every((item) => item && item.stock > 0));
+    const total = chosen.reduce((sum, item) => sum + Number(item!.price.slice(1)), 0);
+    assert.equal(suggestedKit.total, `£${total}`);
+    assert.ok(total <= budget && chosen.length <= 5);
+  }));
+});
+
 test("a wrong key is refused", async () => {
   await assert.rejects(searchCatalogue("tent", "wrong"), /unauthorised/);
 });
