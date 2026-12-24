@@ -34,12 +34,17 @@ const ignoredQueryTerms = new Set([
 	"the",
 	"to",
 	"with",
+	// Filler from full questions. "you" matched the pack ("carrying what you need"),
+	// so "do you sell kayaks?" returned a backpack.
+	"any", "are", "buy", "can", "does", "from", "got", "have", "need", "our", "sell",
+	"some", "stock", "that", "there", "want", "what", "you", "your",
 ]);
 
 const synonyms: Record<string, string> = {
 	coat: "jacket",
 	rucksack: "backpack",
 	headlamp: "headtorch",
+	bottle: "flask",
 };
 
 function stemWord(word: string) {
