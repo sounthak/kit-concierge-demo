@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import WayfinderChat from "./WayfinderChat";
+import { readSessionId, subscribeSessionId } from "./chat-session";
 
 export default function WayfinderDrawer() {
   const [isOpen, setIsOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
+  const hasSavedChat = useSyncExternalStore(subscribeSessionId, readSessionId, () => undefined) !== undefined;
   const [isExpanded, setIsExpanded] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -53,7 +56,10 @@ export default function WayfinderDrawer() {
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          setHasOpened(true);
+          setIsOpen(true);
+        }}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         hidden={isOpen}
@@ -66,8 +72,8 @@ export default function WayfinderDrawer() {
           </svg>
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[10px] font-medium uppercase tracking-[0.16em] text-white/70">Plan your kit</span>
-          <span className="mt-1 block truncate text-sm font-medium tracking-[0.01em]">Chat with Wayfinder</span>
+          <span className="block truncate text-[10px] font-medium uppercase tracking-[0.16em] text-white/70">{hasSavedChat ? "Pick up where you left off" : "Plan your kit"}</span>
+          <span className="mt-1 block truncate text-sm font-medium tracking-[0.01em]">{hasSavedChat ? "Continue your chat" : "Chat with Wayfinder"}</span>
         </span>
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-5 shrink-0 transition-transform group-hover:translate-x-1">
           <path d="M3.5 10h13m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.4" />
@@ -138,7 +144,7 @@ export default function WayfinderDrawer() {
                 A few details about where you&apos;re going, and we&apos;ll help you get ready.
               </p>
             </div>
-            <WayfinderChat />
+            {hasOpened && <WayfinderChat onNavigate={() => setIsOpen(false)} />}
           </div>
         </aside>
       </div>

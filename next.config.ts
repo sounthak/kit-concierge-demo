@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { withWorkflow } from "workflow/next";
+import { withEve } from "eve/next";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -15,4 +15,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withWorkflow(nextConfig);
+// Decision: eve runs as its own service beside Next.js and serves /eve/v1/*.
+export default withEve(nextConfig);

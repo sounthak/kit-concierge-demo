@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { findProducts } from "../lib/catalogue-client";
+import { visitorFromCookies } from "../lib/visitor";
 
 process.env.CATALOGUE_API_KEY = "test";
 
@@ -23,3 +24,11 @@ for (const fault of ["down", "slow"]) {
     assert.deepEqual(await findProducts(`never asked ${fault}`), { status: "unavailable" });
   });
 }
+
+test("only a well-formed visitor cookie is an identity", () => {
+  const id = "3f0c1c52-6b0e-4a57-9a39-2f5a1e0c7d11";
+  assert.equal(visitorFromCookies(`a=1; wf_visitor=${id}; b=2`), id);
+  for (const header of [null, "", "wf_visitor=", "wf_visitor=admin", `not_wf_visitor=${id}`]) {
+    assert.equal(visitorFromCookies(header), undefined);
+  }
+});

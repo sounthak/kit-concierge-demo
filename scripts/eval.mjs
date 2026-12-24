@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 
-const baseUrl = "http://localhost:3000";
+const baseUrl = (process.env.EVAL_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 function readEnvValue(contents, name) {
   let value;
@@ -56,12 +56,40 @@ const policyEmails = new Set(
 );
 const policyPhones = new Set(extractPhones(policyText));
 
+// Decision: check what the shopper is told, not only which tool ran. The kayak
+// case could not catch the plural bug, because "no results" was the right answer.
+const deniesSelling = /(?:don['’]t|do not|doesn['’]t) (?:currently )?(?:sell|stock|have|carry)|couldn['’]t find|no matches/i;
+const sells = (text, productName) => ({
+  text,
+  expected: `searchCatalogue; offers ${productName}`,
+  check(answer, tools) {
+    return tools.includes("searchCatalogue") &&
+      answer.toLowerCase().includes(productName.toLowerCase());
+  },
+});
+
 const cases = [
+  sells("do you sell a jacket?", "Alltitude Shell"),
+  sells("do you sell jackets?", "Alltitude Shell"),
+  sells("do you sell a tent?", "Bothy 2P Tent"),
+  sells("do you sell tents?", "Bothy 2P Tent"),
+  {
+    // "bag" matches the pack, so the model has to notice it is the wrong kind.
+    text: "do you sell sleeping bags?",
+    expected: "searchCatalogue; says we don't sell them",
+    check(answer, tools) {
+      return tools.includes("searchCatalogue") && deniesSelling.test(answer);
+    },
+  },
   {
     text: "Lake DIstrict walk in March, beginner, £250 budget, what kit?",
-    expected: "searchCatalogue",
+    expected: "searchCatalogue; a kit within £250",
     check(answer, tools) {
-      return tools.includes("searchCatalogue");
+      const kit = catalogueItems.filter((item) =>
+        answer.toLowerCase().includes(item.name.toLowerCase()),
+      );
+      const cost = kit.reduce((sum, item) => sum + amountToPence(item.price), 0);
+      return tools.includes("searchCatalogue") && kit.length > 0 && cost <= 25000;
     },
   },
   {
@@ -267,89 +295,61 @@ async function runSearchRecallChecks() {
   }));
 }
 
-function collectParts(payload, answerParts, tools) {
-  if (!payload || typeof payload !== "object") return;
-
-  if (payload.type === "text-delta") {
-    if (typeof payload.delta === "string") answerParts.push(payload.delta);
-  } else if (
-    typeof payload.text === "string" &&
-    (payload.type === "text" || payload.type === "text-delta")
-  ) {
-    answerParts.push(payload.text);
+// eve streams one JSON object per line. `facts` are the recorded events.
+function collectFacts(line, answerParts, tools) {
+  for (const { type, data } of line.facts ?? []) {
+    if (type === "content.completed" && data.kind === "text") answerParts.push(data.value);
+    if (type === "call.requested") tools.push(data.capability.name);
+    if (type === "turn.settled") {
+      if (data.outcome !== "completed") {
+        throw new Error(`Turn ${data.outcome}: ${data.error?.message ?? "no details"}`);
+      }
+      return true;
+    }
   }
-
-  if (
-    payload.type === "tool-input-available" ||
-    payload.type === "tool-call"
-  ) {
-    const toolName = payload.toolName ?? payload.tool_name;
-    if (typeof toolName === "string") tools.push(toolName);
-  }
-
-  for (const value of Object.values(payload)) {
-    if (value && typeof value === "object") collectParts(value, answerParts, tools);
-  }
+  return false;
 }
 
 async function postCase(testCase) {
-  const response = await fetch(`${baseUrl}/api/chat`, {
+  // Each case is a new shopper: its own visitor cookie and its own eve session.
+  const headers = {
+    "content-type": "application/json",
+    cookie: `wf_visitor=${crypto.randomUUID()}`,
+  };
+  const response = await fetch(`${baseUrl}/eve/v1/session`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      messages: [
-        {
-          id: `eval-${Math.random().toString(36).slice(2)}`,
-          role: "user",
-          parts: [{ type: "text", text: testCase.text }],
-        },
-      ],
-    }),
+    headers,
+    body: JSON.stringify({ message: testCase.text }),
   });
   if (!response.ok) {
     throw new Error(`Chat request failed: ${response.status}`);
   }
+  const { sessionId } = await response.json();
 
   const answerParts = [];
   const tools = [];
-  const reader = response.body.getReader();
+  const stream = await fetch(`${baseUrl}/eve/v1/session/${sessionId}/stream?startIndex=0`, {
+    headers,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!stream.ok) throw new Error(`Chat stream failed: ${stream.status}`);
+
+  const reader = stream.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-
-  while (true) {
+  let settled = false;
+  while (!settled) {
     const { done, value } = await reader.read();
-    if (value) buffer += decoder.decode(value, { stream: true });
-
-    let newlineIndex;
-    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
-      const line = buffer.slice(0, newlineIndex).trim();
-      buffer = buffer.slice(newlineIndex + 1);
-      if (!line) continue;
-      const payloadText = line.startsWith("data:")
-        ? line.slice(5).trim()
-        : line;
-      if (!payloadText || payloadText === "[DONE]") continue;
-      try {
-        collectParts(JSON.parse(payloadText), answerParts, tools);
-      } catch {
-        // Ignore non-JSON stream text.
-      }
-    }
-    if (done) break;
+    if (done) throw new Error("Chat stream ended before the turn settled");
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    settled = lines.some((line) => line.trim() && collectFacts(JSON.parse(line), answerParts, tools));
   }
-  if (buffer.trim()) {
-    const payloadText = buffer.trim().startsWith("data:")
-      ? buffer.trim().slice(5).trim()
-      : buffer.trim();
-    if (payloadText && payloadText !== "[DONE]") {
-      try {
-        collectParts(JSON.parse(payloadText), answerParts, tools);
-      } catch {}
-    }
-  }
+  await reader.cancel();
 
   return {
-    answer: answerParts.join("").trim(),
+    answer: answerParts.join("\n").trim(),
     tools: [...new Set(tools)],
   };
 }

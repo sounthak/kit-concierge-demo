@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import CartLink from "./components/CartLink";
-import WayfinderDrawer from "./components/WayfinderDrawer";
 import { getProducts } from "./data/catalogue";
 
 function ArrowRight() {
@@ -103,7 +102,6 @@ export default function Page({ searchParams }: PageProps<"/">) {
           <h2 className="font-serif text-4xl leading-[1.04] tracking-[-0.05em] text-[#2c302b] sm:text-5xl">Not sure what to bring?</h2>
           <p className="mt-4 max-w-md text-sm leading-6 text-[#74776f]">Tell Wayfinder where you&apos;re headed. We&apos;ll help you put together a kit that feels just right.</p>
         </div>
-        <WayfinderDrawer />
       </section>
 
       <footer className="border-t border-[#e4e2db]">

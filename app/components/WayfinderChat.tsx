@@ -1,17 +1,23 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { useChat } from "@ai-sdk/react";
-import { WorkflowChatTransport } from "@ai-sdk/workflow/client";
+import { useState, type FormEvent } from "react";
+import { useEveAgent } from "eve/react";
 import Image from "next/image";
 import Link from "next/link";
 import { products } from "../data/products";
+import { readSessionId, saveSessionId } from "./chat-session";
 
 const examplePrompts = [
   "Walking in the Lake District in March",
   "First wild camping trip in Scotland",
   "A week of summer hiking in the Alps",
 ];
+
+const toolProgress: Record<string, string> = {
+  searchCatalogue: "Checking the catalogue...",
+  getDeliveryEstimate: "Checking delivery...",
+  lookupPolicy: "Looking up our policies...",
+};
 
 function renderMessageText(text: string) {
   return text.split(/(\*\*[\s\S]+?\*\*)/g).map((segment, index) =>
@@ -21,54 +27,79 @@ function renderMessageText(text: string) {
   );
 }
 
-export default function WayfinderChat() {
-  const [input, setInput] = useState("");
-  const transport = useMemo(
-    () =>
-      new WorkflowChatTransport({
-        api: "/api/chat",
-        maxConsecutiveErrors: 5,
-      }),
-    [],
+/** Mounted by the drawer on first open, so it only ever runs in the browser. */
+export default function WayfinderChat({ onNavigate }: { onNavigate: () => void }) {
+  const [savedSessionId, setSavedSessionId] = useState(readSessionId);
+
+  function forgetSession() {
+    saveSessionId(undefined);
+    setSavedSessionId(undefined);
+  }
+
+  return (
+    <Conversation
+      key={savedSessionId ?? "new"}
+      savedSessionId={savedSessionId}
+      onGone={forgetSession}
+      onNavigate={onNavigate}
+    />
   );
-  const { messages, sendMessage, status, error } = useChat({ transport });
-  const isBusy = status === "submitted" || status === "streaming";
+}
+
+function Conversation({
+  savedSessionId,
+  onGone,
+  onNavigate,
+}: {
+  savedSessionId: string | undefined;
+  onGone: () => void;
+  onNavigate: () => void;
+}) {
+  const [input, setInput] = useState("");
+  // Decision: the server owns the conversation. The browser keeps only the session
+  // ID; a refresh replays the messages from eve and rejoins a reply in progress.
+  const agent = useEveAgent({
+    ...(savedSessionId
+      ? { initialSession: { sessionId: savedSessionId, streamIndex: 0 }, resume: true }
+      : {}),
+    onSessionChange: (session) => saveSessionId(session?.sessionId),
+    // eve retries a 404 for about 40 seconds, in case a new session is not visible
+    // yet. For a saved one it means expired, or created by another visitor.
+    fetch: async (request, init) => {
+      const response = await fetch(request, init);
+      const url = request instanceof Request ? request.url : String(request);
+      if (savedSessionId && response.status === 404 && url.includes(savedSessionId)) onGone();
+      return response;
+    },
+  });
+  const { messages, status, error, send, newSession } = agent;
+  const isResuming = status === "resuming";
+  const isBusy = status !== "idle";
+
   const latestUserMessageIndex = messages.reduce(
     (latestIndex, message, index) => message.role === "user" ? index : latestIndex,
     -1,
   );
-  const latestAssistantMessage = messages
+  const latestAssistantParts = messages
     .slice(latestUserMessageIndex + 1)
-    .reverse()
-    .find((message) => message.role === "assistant");
-  const latestAssistantParts = latestAssistantMessage?.parts ?? [];
+    .filter((message) => message.role === "assistant")
+    .flatMap((message) => message.parts);
   const hasAssistantText = latestAssistantParts.some(
     (part) => part.type === "text" && part.text.length > 0,
   );
-  const hasToolOutput = latestAssistantParts.some(
-    (part) =>
-      (part.type.startsWith("tool-") || part.type === "dynamic-tool")
-      && "state" in part
-      && part.state === "output-available",
-  );
-  const hasInProgressTool = (toolName: string) => latestAssistantParts.some(
-    (part) =>
-      (part.type === `tool-${toolName}`
-        || (part.type === "dynamic-tool" && part.toolName === toolName))
-      && "state" in part
-      && (part.state === "input-streaming" || part.state === "input-available"),
-  );
-  const progressLabel = !isBusy || hasAssistantText
-    ? undefined
-    : hasToolOutput
-      ? "Putting your kit together..."
-      : hasInProgressTool("searchCatalogue")
-        ? "Checking the catalogue..."
-        : hasInProgressTool("getDeliveryEstimate")
-          ? "Checking delivery..."
-          : hasInProgressTool("lookupPolicy")
-            ? "Looking up our policies..."
-            : "Thinking...";
+  const latestTool = latestAssistantParts.findLast((part) => part.type === "tool");
+  const progressLabel = isResuming
+    ? "Picking up where you left off..."
+    : !isBusy || hasAssistantText
+      ? undefined
+      : latestTool?.type !== "tool"
+        ? "Thinking..."
+        : latestTool.state !== "completed"
+          ? toolProgress[latestTool.name] ?? "Thinking..."
+          : latestTool.name === "searchCatalogue"
+            ? "Putting your answer together..."
+            : "Writing your reply...";
+
   const hasRecommendation = messages.some((message) =>
     message.role === "assistant"
     && products.some((product) =>
@@ -88,7 +119,8 @@ export default function WayfinderChat() {
     const message = text.trim();
     if (!message || isBusy) return;
     setInput("");
-    void sendMessage({ text: message });
+    // A failed send also arrives as `error`, which is shown below.
+    send(message).catch(() => {});
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -102,7 +134,17 @@ export default function WayfinderChat() {
         <div className="mb-5">
           <div className="mb-2 flex items-center justify-between text-[9px] font-medium uppercase tracking-[0.15em] text-[#5a6058]">
             <span>Planning your kit</span>
-            <span aria-live="polite" aria-atomic="true">{progress} of 4</span>
+            <span className="flex items-center gap-3">
+              <span aria-live="polite" aria-atomic="true">{progress} of 4</span>
+              <button
+                type="button"
+                onClick={newSession}
+                disabled={isBusy}
+                className="uppercase tracking-[0.15em] underline underline-offset-4 transition-colors hover:text-[#292e29] disabled:opacity-50"
+              >
+                Start over
+              </button>
+            </span>
           </div>
           <div
             role="progressbar"
@@ -125,9 +167,9 @@ export default function WayfinderChat() {
 
       <div
         aria-live="polite"
-        className={`min-h-0 flex-1 overflow-y-auto ${messages.length === 0 ? "pt-1" : "space-y-4 border-y border-[#e5e3dc] py-5"}`}
+        className={`min-h-0 flex-1 overflow-y-auto ${messages.length === 0 && !isResuming ? "pt-1" : "space-y-4 border-y border-[#e5e3dc] py-5"}`}
       >
-        {messages.length === 0 ? (
+        {messages.length === 0 && !isResuming ? (
           <div className="flex flex-col">
             <p className="mb-3 text-[9px] uppercase tracking-[0.17em] text-[#5a6058]">A good place to start</p>
             <div className="space-y-2.5">
@@ -185,6 +227,9 @@ export default function WayfinderChat() {
                 ...recommendedProducts.filter((product) => !requestedProductIds.has(product.id)),
               ];
 
+              // Nothing to show yet; the activity line below covers this moment.
+              if (message.role === "assistant" && !messageText) return null;
+
               return (
                 <div
                   key={message.id}
@@ -196,7 +241,7 @@ export default function WayfinderChat() {
                     </p>
                     {message.parts.map((part, index) =>
                       part.type === "text" ? (
-                        <p key={`${message.id}-${index}`} className="whitespace-pre-wrap text-[13px] leading-6">
+                        <p key={part.id ?? `${message.id}-${index}`} className="whitespace-pre-wrap text-[13px] leading-6">
                           {renderMessageText(part.text)}
                         </p>
                       ) : null,
@@ -207,8 +252,7 @@ export default function WayfinderChat() {
                           <Link
                             key={product.id}
                             href={`/products/${product.id}`}
-                            target="_blank"
-                            rel="noreferrer"
+                            onClick={onNavigate}
                             className="flex items-center gap-3 border border-[#e1dfd7] bg-white/80 p-2 transition-colors hover:border-[#9ca797] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84927f]"
                           >
                             <Image

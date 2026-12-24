@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { CartProvider } from "./components/CartProvider";
+import WayfinderDrawer from "./components/WayfinderDrawer";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,7 +26,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#f7f6f2] font-sans text-[#20231f]">
-        <CartProvider>{children}</CartProvider>
+        <CartProvider>
+          {children}
+          {/* Decision: in the layout, so opening a product does not unmount the chat. */}
+          <WayfinderDrawer />
+        </CartProvider>
       </body>
     </html>
   );
