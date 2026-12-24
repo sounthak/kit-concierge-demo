@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "tsx --test tests/*.test.ts",
     "eval": "eve eval",
-    "timing": "tsx scripts/timing.ts"
+    "timing": "tsx scripts/timing.mts"
   },
   "dependencies": {
     "ai": "^7.1.14",
