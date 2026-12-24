@@ -7,9 +7,11 @@ import { useCart } from "./CartProvider";
 export default function ProductPurchaseActions({
   productId,
   productName,
+  disabled = false,
 }: {
   productId: string;
   productName: string;
+  disabled?: boolean;
 }) {
   const router = useRouter();
   const { addItem, buyNow, isReady } = useCart();
@@ -29,7 +31,7 @@ export default function ProductPurchaseActions({
     <div className="mt-8 space-y-3">
       <button
         type="button"
-        disabled={!isReady}
+        disabled={!isReady || disabled}
         onClick={handleAddToBasket}
         className="w-full border border-[#39483d] px-5 py-3 text-[10px] font-medium uppercase tracking-[0.16em] text-[#39483d] transition-colors hover:bg-[#e9e9e2] disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -42,7 +44,7 @@ export default function ProductPurchaseActions({
       )}
       <button
         type="button"
-        disabled={!isReady}
+        disabled={!isReady || disabled}
         onClick={handleBuyNow}
         className="w-full bg-[#39483d] px-5 py-3 text-[10px] font-medium uppercase tracking-[0.16em] text-white transition-colors hover:bg-[#4b5c4d] disabled:cursor-not-allowed disabled:opacity-50"
       >

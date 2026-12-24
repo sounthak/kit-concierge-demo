@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { products } from "../app/data/products";
 import { searchCatalogue } from "../lib/aws-catalogue";
+import { personalise } from "../lib/kit";
 
 // These run in seconds, without a model or an API key. The old evals only went
 // through the model and only asserted that the tool was called, not what it returned.
@@ -51,7 +52,9 @@ test("the suggested kit is in stock, within budget, returned, and added up", asy
   const trips = ["day hike march", "wild camping summer", "walking winter"];
   const cases = [30, 80, 150, 250, 400, 900].flatMap((budget) => trips.map((trip) => ({ budget, trip })));
   await Promise.all(cases.map(async ({ budget, trip }) => {
-    const { items, suggestedKit } = await searchCatalogue(`${trip} beginner budget £${budget}`, "test");
+    const { items, suggestedKit } = personalise(
+      await searchCatalogue(`${trip} beginner budget £${budget}`, "test"),
+    );
     assert.ok(suggestedKit);
     const chosen = suggestedKit.itemIds.map((id) => items.find((item) => item.id === id));
     assert.ok(chosen.every((item) => item && item.stock > 0));

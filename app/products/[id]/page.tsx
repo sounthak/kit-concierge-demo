@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import CartLink from "../../components/CartLink";
-import ProductPurchaseActions from "../../components/ProductPurchaseActions";
-import { getProducts } from "../../data/catalogue";
+import LivePrice, { PriceAndActions } from "../../components/LivePrice";
+import { getProduct, getProducts } from "../../data/catalogue";
 
 export async function generateStaticParams() {
   const products = await getProducts();
@@ -35,8 +35,7 @@ async function ProductContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const products = await getProducts();
-  const product = products.find((item) => item.id === id);
+  const product = await getProduct(id);
 
   if (!product) {
     notFound();
@@ -86,13 +85,10 @@ async function ProductContent({
               </p>
             </div>
 
-            <div className="mt-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#51574f]">
-                Price
-              </p>
-              <p className="mt-1 text-2xl text-[#30332e]">{product.price}</p>
-            </div>
-            <ProductPurchaseActions productId={product.id} productName={product.name} />
+            {/* The page is static; only this part waits for AWS. */}
+            <Suspense fallback={<PriceAndActions id={product.id} name={product.name} checking />}>
+              <LivePrice id={product.id} name={product.name} cachedPrice={product.price} />
+            </Suspense>
           </div>
         </article>
       </div>

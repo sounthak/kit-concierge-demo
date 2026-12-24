@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { findProducts } from "../lib/catalogue-client";
+import { findProducts, getPriceAndStock } from "../lib/catalogue-client";
 import { visitorFromCookies } from "../lib/visitor";
 
 process.env.CATALOGUE_API_KEY = "test";
@@ -20,6 +20,9 @@ for (const fault of ["down", "slow"]) {
     assert.equal(stale.status, "stale");
     assert.ok("items" in stale && stale.items.length > 0 && stale.items.every((item) => !("stock" in item)));
     assert.ok(Date.now() - started < 3_500, "gives up within two timeouts");
+
+    // Product pages keep the last price, but never promise old stock.
+    assert.deepEqual(await getPriceAndStock(`${fault === "down" ? "bothy-2p-tent" : "stillwater-flask"}`), {});
 
     assert.deepEqual(await findProducts(`never asked ${fault}`), { status: "unavailable" });
   });

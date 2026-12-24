@@ -102,7 +102,7 @@ function getBudget(query: string) {
 	return value === undefined ? undefined : Number(value.replace(/,/g, ""));
 }
 
-function priceInPounds(price: string) {
+export function priceInPounds(price: string) {
 	return Number(price.replace(/[^\d.]/g, ""));
 }
 
@@ -119,23 +119,6 @@ function catalogueItem(product: (typeof products)[number]) {
 }
 
 export type CatalogueItem = ReturnType<typeof catalogueItem>;
-
-// Decision: choose the kit and add it up in code. The model used to do this in its
-// second call, where most of a kit reply's time goes, and it could get it wrong.
-// Greedy in rank order: cheap, predictable, and easy to explain. It is not an
-// optimal knapsack.
-export function buildKit(ranked: CatalogueItem[], budget: number) {
-	const items: CatalogueItem[] = [];
-	let total = 0;
-	for (const item of ranked) {
-		const price = priceInPounds(item.price);
-		if (item.stock === 0 || total + price > budget) continue;
-		items.push(item);
-		total += price;
-		if (items.length === 5) break;
-	}
-	return { itemIds: items.map(({ id }) => id), total: `£${total}`, remaining: `£${budget - total}` };
-}
 
 export async function searchCatalogue(query: string, apiKey?: string) {
 	// Decision: Fail closed so missing or incorrect credentials cannot access the stub.
@@ -198,22 +181,27 @@ export async function searchCatalogue(query: string, apiKey?: string) {
 	const budgetCandidates = budget === undefined
 		? rankedCandidates
 		: rankedCandidates.filter((candidate) => candidate.price <= budget);
-	const candidates = budgetCandidates.map(({ product }) => catalogueItem(product));
-	const suggestedKit = budget !== undefined && requestedActivities.length
-		? buildKit(candidates, budget)
-		: undefined;
-	// Kit items go first so the eight-item cap can never cut one of them.
-	const inKit = (item: CatalogueItem) => suggestedKit?.itemIds.includes(item.id) ?? false;
-	const ordered = [...candidates.filter(inKit), ...candidates.filter((item) => !inKit(item))];
-	const matches = normalizedQuery ? ordered.slice(0, 8) : ordered;
+	const items = budgetCandidates.map(({ product }) => catalogueItem(product));
 
 	// Decision: Simulate the latency of a network hop to the AWS service.
 	await new Promise((resolve) => setTimeout(resolve, 300));
 
 	return {
-		items: matches,
+		items,
+		wantsKit: budget !== undefined && requestedActivities.length > 0,
 		...(budget !== undefined ? { budget, budgetLimited } : {}),
 		...(requestedSeason ? { season: requestedSeason } : {}),
-		...(suggestedKit ? { suggestedKit } : {}),
 	};
+}
+
+/** Price and stock for one product: the two facts that change all day. */
+export async function getLiveProduct(id: string, apiKey?: string) {
+	if (!process.env.CATALOGUE_API_KEY || apiKey !== process.env.CATALOGUE_API_KEY) {
+		throw new Error("unauthorised");
+	}
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const product = products.find((item) => item.id === id);
+	if (!product) throw new Error("unknown product");
+	const { price, stock } = catalogueItem(product);
+	return { price, stock };
 }
