@@ -58,7 +58,7 @@ const policyPhones = new Set(extractPhones(policyText));
 
 // Decision: check what the shopper is told, not only which tool ran. The kayak
 // case could not catch the plural bug, because "no results" was the right answer.
-const deniesSelling = /(?:don['’]t|do not|doesn['’]t) (?:currently )?(?:sell|stock|have|carry)|couldn['’]t find|no matches/i;
+const deniesSelling = /(?:don['’]t|do not|doesn['’]t) (?:(?:currently|actually|seem to|appear to) )*(?:sell|stock|have|carry)|couldn['’]t find|no matches/i;
 const sells = (text, productName) => ({
   text,
   expected: `searchCatalogue; offers ${productName}`,
