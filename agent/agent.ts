@@ -24,7 +24,7 @@ export default defineAgent({
     },
   },
   // Decision: eve gives agents bash, file and web tools by default. A public shop
-  // assistant gets only the three tools in agent/tools.
+  // assistant gets only the read-only tools in agent/tools.
   defaultTools: false,
   // Decision: the chat is anonymous, so cap what one conversation can spend.
   limits: {

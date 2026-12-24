@@ -89,6 +89,7 @@ Then start the app with `npm run dev` and open [localhost:3000](http://localhost
 | `npm test` | Search, kits, fallbacks, logins and privacy. No model or keys needed |
 | `node scripts/eval.mjs` | Real answers from the running app, written to `evals/results.md` |
 | `npm run eval` | A conversation over two turns, using eve's own eval runner |
+| `npm run check:preview -- <url>` | A deployment from the outside: pages, security, sign-in, durability and speed. Writes `preview-report.md` |
 | `npm run timing` | Where the time goes in a kit reply. Add `-- <url>` for a deployment |
 
 Model answers vary, so a passing eval is evidence, not a guarantee.
