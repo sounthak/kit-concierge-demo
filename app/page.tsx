@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import CartLink from "./components/CartLink";
+import HeaderLinks from "./components/HeaderLinks";
 import { getProducts } from "./data/catalogue";
 
 function ArrowRight() {
@@ -41,7 +41,7 @@ export default function Page({ searchParams }: PageProps<"/">) {
           <a href="#wayfinder" className="transition-colors hover:text-[#26362d]">Our field notes</a>
         </nav>
 
-        <CartLink />
+        <HeaderLinks />
       </header>
 
       <section className="relative isolate min-h-[560px] overflow-hidden bg-[#465449] sm:min-h-[650px] lg:min-h-[700px]">

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import CartLink from "../components/CartLink";
+import HeaderLinks from "../components/HeaderLinks";
 import { formatPounds, getCartProduct, useCart } from "../components/CartProvider";
 
 export default function CheckoutPage() {
@@ -30,7 +30,7 @@ export default function CheckoutPage() {
         <Link href="/" aria-label="Wayfell home" className="font-serif text-[25px] leading-none tracking-[-0.06em]">
           wayfell
         </Link>
-        <CartLink />
+        <HeaderLinks />
       </header>
 
       <section className="mx-auto max-w-[1000px] px-5 py-10 sm:px-8 sm:py-16">

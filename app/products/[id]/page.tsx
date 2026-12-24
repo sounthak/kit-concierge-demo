@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import CartLink from "../../components/CartLink";
+import HeaderLinks from "../../components/HeaderLinks";
 import LivePrice, { PriceAndActions } from "../../components/LivePrice";
 import { getProduct, getProducts } from "../../data/catalogue";
 
@@ -47,7 +47,7 @@ async function ProductContent({
         <Link href="/" aria-label="Wayfell home" className="font-serif text-[25px] leading-none tracking-[-0.06em]">
           wayfell
         </Link>
-        <CartLink />
+        <HeaderLinks />
       </header>
 
       <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 sm:py-12 lg:px-12">

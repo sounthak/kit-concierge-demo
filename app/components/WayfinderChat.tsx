@@ -15,6 +15,7 @@ const examplePrompts = [
 
 const toolProgress: Record<string, string> = {
   searchCatalogue: "Checking the catalogue...",
+  getOrderHistory: "Looking at your past orders...",
   getDeliveryEstimate: "Checking delivery...",
   lookupPolicy: "Looking up our policies...",
 };

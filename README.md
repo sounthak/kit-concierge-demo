@@ -12,26 +12,87 @@ Try asking:
 - “Can I return a jacket I’ve worn once?”
 - “How long does delivery take to M1 1AE?”
 
+Signed in as a sample customer (**Account → Sign in as Maya**):
+
+- “What would go well with what I've bought before?”
+
 ## Architecture
 
-The Next.js experience and Wayfinder agent run on Vercel. The AI SDK powers the tool-using agent; AI Gateway is configured with Bedrock-first model routing and provider failover. Vercel Workflows runs the agent workflow and its tool steps. Fluid Compute supports the server-side experience, and Next.js Cache Components cache the product and category data.
+| Layer | What runs there |
+|---|---|
+| Next.js on Vercel | Static storefront pages, with live price and stock streamed into product pages |
+| eve agent (`agent/`) | A separate service at `/eve/v1/*`. Each conversation is a durable session on Vercel Workflow |
+| AI Gateway | Claude on Bedrock first, then Anthropic, then Gemini as the last fallback |
+| Stays in AWS (stubbed in `lib/aws-*.ts`) | Catalogue, prices, stock, orders, delivery and policies |
 
-The agent calls tools for catalogue search, delivery estimates, and policy/help lookup. These stand in for AWS services: catalogue data is served through a local API route, while delivery rules and help content come from local fixtures. There are no live retailer or AWS service integrations.
+`lib/catalogue-client.ts` is the boundary. Everything on the Vercel side sees only “live”, “stale” or “unavailable”, so replacing the stub does not touch the agent or the pages.
 
-## Run locally
+## What is cached, and why
 
-Install dependencies with `npm install`. Set these variables in an uncommitted `.env.local` file; obtain credentials through your own Vercel AI Gateway setup. **Variable names only are documented here; do not commit secret values.**
+| Data | Changes | How it is served |
+|---|---|---|
+| Name, photo, description | Rarely | Static page, `"use cache"`, tagged per product |
+| Price on listing pages | During the day | Cached. AWS calls `POST /api/aws/catalogue/changed` to refresh it; the hourly profile covers a missed call |
+| Price and stock on product pages and in the chat | All day | Always asked live |
+| Order history | Personal | Never cached |
+
+**If AWS is slow or down:** each call gets 1.5 seconds and one retry. After that we use the last good answer from the past 15 minutes, with the stock removed, because an old price can carry a warning but an item we don't have can't be delivered. With no recent answer, Wayfinder says it can't reach the catalogue and does not guess. Set `CATALOGUE_FAULT=slow` or `down` to see it.
+
+**At 50,000 products** search belongs in the customer's search service (such as OpenSearch), not in our code. The basket and chat would also stop importing the product list into the browser, as they do in this demo.
+
+## Security and identity
+
+- **Shoppers:** each browser gets a random, httpOnly cookie. eve only lets the identity that started a chat read or continue it.
+- **Customers:** a signed, 8-hour cookie. The sample sign-in has no password and stands in for the retailer's identity provider; `lib/customer-session.ts` is the part that would change.
+- **Orders:** the agent's order tool takes no input. The customer comes from the verified login, never from the model, so no prompt can ask for someone else's orders.
+- **Agent tools:** eve's default tools (shell, files, web) are off. It has four read-only tools.
+- **Cost:** one conversation can spend at most about $0.50. Limiting how many conversations someone starts needs the firewall rule below.
+- **Browser:** other sites can't embed the shop. There is no script allowlist, because its per-request nonce would stop pages being static.
+
+### Firewall rule to add in Vercel
+
+Project → **Firewall** → **Configure** → **New Rule**:
+
+| Field | Value |
+|---|---|
+| If | Request Path *starts with* `/eve/v1/session`, and Method *equals* `POST` |
+| Then | Rate Limit, fixed window, 20 requests per 60 seconds, by IP address |
+| Action | Start with **Log**, then change to **Too Many Requests (429)** |
+
+### Connecting to the real AWS account (designed, not built)
+
+1. **Identity:** Vercel OIDC. AWS trusts this Vercel project and environment, and gives it temporary credentials for one IAM role that can only read the catalogue and orders APIs. There is no AWS key to store or leak.
+2. **Network:** a public API Gateway with IAM authorization is the simplest start. If the APIs must stay private, use AWS PrivateLink or Static IPs, or Secure Compute with VPC peering (Enterprise plan).
+3. **Region:** run the functions in the same region as the APIs.
+
+## Release plan (designed, not built)
+
+Preview deployment with the evals run against it, then a Rolling Release to a small share of traffic, watching errors, cost per conversation and time to first text. Roll back instantly if they move.
+
+## Local setup
+
+Use Node 24. Install dependencies with `npm install`, then create `.env.local`:
 
 - `AI_GATEWAY_API_KEY` — model access
 - `CATALOGUE_API_KEY` — catalogue stub access (also required by the eval script)
-- `DEMO_FAILOVER` — optional; set to `1` to exercise the demo failover path
+- `SESSION_SECRET` — signs customer logins; at least 32 characters (`openssl rand -hex 32`)
+- `CATALOGUE_WEBHOOK_SECRET` — lets AWS call the refresh endpoint (`openssl rand -hex 32`)
+- `DEMO_FAILOVER` — optional; `1` exercises provider failover (rebuild after changing it)
+- `CATALOGUE_FAULT` — optional; `slow` or `down` exercises the catalogue fallback
 
 Then start the app with `npm run dev` and open [localhost:3000](http://localhost:3000).
 
-## Run the evals
+## Tests
 
-With the app running locally and `.env.local` configured, run `node scripts/eval.mjs` in another terminal. It sends its cases to `localhost:3000` and writes the report to `evals/results.md`. Cases exercise tool selection, supported answers, and some basic unsupported-question safeguards; the model-backed responses can vary.
+| Command | What it checks |
+|---|---|
+| `npm test` | Search, kits, fallbacks, logins and privacy. No model or keys needed |
+| `node scripts/eval.mjs` | Real answers from the running app, written to `evals/results.md` |
+| `npm run eval` | A conversation over two turns, using eve's own eval runner |
+| `npm run timing` | Where the time goes in a kit reply. Add `-- <url>` for a deployment |
+
+Model answers vary, so a passing eval is evidence, not a guarantee.
 
 ## Known limitations
 
-Catalogue, stock, delivery, and help data are demo fixtures—not live inventory or operational services. Delivery estimates use postcode-area rules, not carrier data. Wayfinder cannot access customer accounts or track orders, and checkout is a UI demo that neither takes payment nor submits an order. The eval suite is small and checks selected behaviors; it is not a guarantee of production reliability.
+Catalogue, stock, orders, delivery and help data are demo fixtures. The fallback copy of the catalogue lives in each server instance; production would share it through Runtime Cache or Redis. Checkout is a demo that takes no payment, and a real one must confirm price and stock again. Orders placed in the demo are not added to the order history.
