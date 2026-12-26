@@ -30,6 +30,7 @@ export async function follow(
   const steps: [name: string, ms: number][] = [];
   const text: string[] = [];
   const tools: string[] = [];
+  let costUsd: number | undefined; // stays undefined when the Gateway reports no cost
   let buffer = "";
   let streaming = false;
   const decoder = new TextDecoder();
@@ -50,10 +51,14 @@ export async function follow(
           steps.push([data.outcome ? `${type} (${data.outcome})` : type, since()]);
         }
         if (type === "call.requested") tools.push((data.capability as { name: string }).name);
+        if (type === "usage.recorded") {
+          const spent = (data.usage as { costUsd?: number } | undefined)?.costUsd;
+          if (spent !== undefined) costUsd = (costUsd ?? 0) + spent;
+        }
         if (type === "content.completed" && data.kind === "text") text.push(String(data.value));
         if (type === "turn.settled" || type === stopAfter) {
           abort.abort();
-          return { steps, tools, answer: text.join("\n"), outcome: data.outcome };
+          return { steps, tools, costUsd, answer: text.join("\n"), outcome: data.outcome };
         }
       }
     }

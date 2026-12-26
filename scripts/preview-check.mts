@@ -62,6 +62,10 @@ async function expectStatus(response: Promise<Response>, status: number) {
   const { status: actual } = await response;
   expect(actual === status, `expected ${status}, got ${actual}`);
 }
+// An outage answer is quick and polite, so without this it would pass as a fast kit reply.
+function expectCatalogue(answer: string) {
+  expect(!/(?:can['’]t|cannot|unable to) reach the catalogue/i.test(answer), "the agent could not reach the catalogue");
+}
 const json = { "content-type": "application/json" };
 
 console.log(`Checking ${base}\n`);
@@ -130,16 +134,20 @@ await check("Customers", "Recommends from Maya's order history", async () => {
   expect(maya, "sign-in failed");
   const { tools, answer } = await ask(base, "What would go well with what I've bought before?", maya);
   expect(tools.includes("getOrderHistory"), "it did not look at her orders");
+  expectCatalogue(answer);
   return answer.replace(/\s+/g, " ").slice(0, 90);
 });
 
 // Speed: one after another, so the runs do not slow each other down.
 type Timing = { firstText: number; total: number; firstCall: number; tools: number; secondCall: number };
+const costs: number[] = [];
 const timings: Timing[] = [];
 console.log(`\nTiming a kit reply, ${KIT_RUNS} runs`);
 for (let run = 1; run <= KIT_RUNS; run++) {
   await check("Speed", `Kit reply ${run}`, async () => {
-    const { steps } = await ask(base, KIT);
+    const { steps, answer, costUsd } = await ask(base, KIT);
+    expectCatalogue(answer);
+    expect(answer.includes("£"), "the reply has no prices, so it is not a kit");
     const at = (name: string) => steps.filter(([step]) => step.startsWith(name)).map(([, ms]) => ms);
     const models = at("model.started");
     const callStart = at("call.started")[0];
@@ -154,6 +162,7 @@ for (let run = 1; run <= KIT_RUNS; run++) {
       tools: callEnd - callStart,
       secondCall: total - models[1],
     });
+    if (costUsd !== undefined) costs.push(costUsd);
     return `first text ${(firstText / 1000).toFixed(1)}s, finished ${(total / 1000).toFixed(1)}s`;
   });
 }
@@ -166,6 +175,10 @@ const row = (label: string, key: keyof Timing) => {
   const median = values.length % 2 ? values[Math.floor(middle)] : (values[middle - 1] + values[middle]) / 2;
   return `| ${label} | ${seconds(median)} | ${seconds(values[0])} to ${seconds(values.at(-1)!)} |`;
 };
+const dollars = (value: number) => `$${value.toFixed(4)}`;
+const cost = costs.length
+  ? `${dollars(costs.reduce((sum, value) => sum + value, 0) / costs.length)} on average, ${dollars(Math.min(...costs))} to ${dollars(Math.max(...costs))} (${costs.length} replies, model cost only)`
+  : "not reported";
 const passed = results.filter((result) => result.passed).length;
 const cell = (value: string) => value.replace(/\s+/g, " ").replace(/\|/g, "\\|");
 const report = `# Preview check
@@ -186,6 +199,8 @@ ${[
   row("Catalogue search (300ms is simulated)", "tools"),
   row("Second model call (writes the answer)", "secondCall"),
 ].join("\n")}
+
+Cost of a kit reply: ${cost}
 
 ## Checks
 
