@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { CartProvider } from "./components/CartProvider";
 import WayfinderDrawer from "./components/WayfinderDrawer";
 import "./globals.css";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {/* Decision: in the layout, so opening a product does not unmount the chat. */}
           <WayfinderDrawer />
         </CartProvider>
+        <SpeedInsights />
       </body>
     </html>
   );
