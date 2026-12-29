@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { getOrders } from "../../lib/aws-orders";
 import { customerFromCookies } from "../../lib/customer-session";
@@ -37,6 +38,7 @@ export default function AccountPage() {
 }
 
 async function Account() {
+  await connection();
   const customerId = customerFromCookies((await headers()).get("cookie"));
   const customer = customers.find(({ id }) => id === customerId);
   return customer ? <Orders id={customer.id} name={customer.name} /> : <SignIn />;
